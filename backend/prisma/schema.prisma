@@ -1,0 +1,73 @@
+// ===========================================
+// Esquema de Base de Datos - CineStream
+// Prisma ORM con SQLite
+// ===========================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// Modelo de usuario
+model User {
+  id                String              @id @default(cuid())
+  email             String              @unique
+  username          String
+  passwordHash      String
+  preferredLanguage String              @default("es-lat") // es-lat, es-es, sub
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  favorites         Favorite[]
+  watchHistory      WatchHistory[]
+  languagePreference LanguagePreference?
+}
+
+// Contenido favorito del usuario
+model Favorite {
+  id          String   @id @default(cuid())
+  userId      String
+  contentId   String   // ID del contenido (TMDB o MAL)
+  contentType String   // "movie", "series", "anime"
+  tmdbId      Int?     // ID de TMDB (null para anime)
+  malId       Int?     // ID de MyAnimeList (null para movies/series)
+  title       String
+  posterPath  String?
+  addedAt     DateTime @default(now())
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, contentId, contentType]) // Evitar duplicados
+  @@index([userId])
+}
+
+// Historial de reproducción
+model WatchHistory {
+  id          String   @id @default(cuid())
+  userId      String
+  contentId   String
+  contentType String   // "movie", "series", "anime"
+  tmdbId      Int?
+  malId       Int?
+  title       String
+  posterPath  String?
+  season      Int?     // Solo para series/anime
+  episode     Int?     // Solo para series/anime
+  progress    Float    @default(0) // Progreso de reproducción (0-100%)
+  watchedAt   DateTime @default(now())
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([userId, contentId, contentType])
+}
+
+// Preferencias de idioma del usuario
+model LanguagePreference {
+  id                String @id @default(cuid())
+  userId            String @unique
+  preferredAudio    String @default("es-lat") // es-lat, es-es, original
+  preferredSubtitle String @default("none")   // none, es, en, pt
+  user              User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
